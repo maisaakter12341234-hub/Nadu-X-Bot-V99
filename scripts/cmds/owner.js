@@ -1,7 +1,7 @@
 const axios = require("axios");
 const moment = require("moment-timezone");
 
-const PORTFOLIO = "https://rahat-mahmud-dev.vercel.app/";
+const PORTFOLIO = "Dh**n";
 
 module.exports = {
   config: {
@@ -17,13 +17,13 @@ module.exports = {
   },
 
   onStart: async function ({ event, message }) {
-    const ownerName = "RAHAT MAHMUD";
-    const ownerAge = "17";
-    const fbName = "Rahat Mahmud";
-    const messenger = "https://www.facebook.com/rahatmahmud.126051";
-    const whatsapp = "https://wa.me/qr/E3PP5ADYSEMPC1";
-    const telegram = "@Rahat_Mahmud008";
-    const address = "Hizla, Barishal, Bangladesh";
+    const ownerName = "NADIM";
+    const ownerAge = "18";
+    const fbName = "Takemichi Hanagaki";
+    const messenger = "https://www.facebook.com/yourbbz2.0";
+    const whatsapp = "Dm koro taile dibo";
+    const telegram = "@Nadim420";
+    const address = "Naogaon, Rajshahi, Bangladesh";
     const religion = "Islam";
     const relationship = "Single";
 
@@ -58,7 +58,7 @@ module.exports = {
    🕒 Time (BD)  : ${timeBD.format("hh:mm:ss A")}
 
 💎 Thanks for using my bot!
-⚡ Powered by RAHAT`;
+⚡ Powered by NADIM`;
 
     try {
       const video = await axios.get(videoLink, {
