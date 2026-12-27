@@ -1,7 +1,8 @@
 
 /**
- * NADU X BOT - WELCOME SYSTEM
- * Red Neon Anime Welcome Card
+ * NADU X BOT - PREMIUM WELCOME SYSTEM
+ * Glassmorphism Anime Welcome Card
+ * Auto Logo Detection
  * Made By Nadu
  */
 
@@ -18,17 +19,17 @@ try {
 
 const CACHE = path.join(__dirname, "cache");
 
-// GET USER AVATAR
-async function getAvatar(uid, api) {
-    try {
-        const info = await api.getUserInfo(uid);
-        const url = info[uid]?.thumbSrc;
+// ==============================
+// HELPERS
+// ==============================
 
+async function loadImage(url) {
+    try {
         if (!url) return null;
 
         const response = await axios.get(url, {
             responseType: "arraybuffer",
-            timeout: 10000
+            timeout: 12000
         });
 
         return await Canvas.loadImage(
@@ -39,323 +40,487 @@ async function getAvatar(uid, api) {
     }
 }
 
+async function getUserData(uid, api) {
+    try {
+        if (!uid) return {};
+
+        const data = await api.getUserInfo(String(uid));
+        return data[String(uid)] || {};
+    } catch (e) {
+        return {};
+    }
+}
+
+async function getUserAvatar(uid, api) {
+    const data = await getUserData(uid, api);
+
+    return {
+        name: data.name || data.fullName || "Unknown",
+        avatar: await loadImage(data.thumbSrc || data.profileUrl)
+    };
+}
+
+function roundedRect(ctx, x, y, w, h, r, fill, stroke) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+
+    if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+    }
+
+    if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+}
+
+function fitText(ctx, text, maxWidth) {
+    text = String(text || "");
+
+    while (
+        ctx.measureText(text).width > maxWidth &&
+        text.length > 3
+    ) {
+        text = text.slice(0, -1);
+    }
+
+    if (text !== String(text || "")) {
+        return text + "...";
+    }
+
+    return text;
+}
+
+function centerText(ctx, text, x, y, maxWidth) {
+    ctx.textAlign = "center";
+    ctx.fillText(fitText(ctx, text, maxWidth), x, y);
+}
+
+function drawCircleImage(ctx, img, x, y, radius, color = "#ffffff") {
+    ctx.save();
+
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 22;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 7;
+
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 7, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    if (img) {
+        ctx.drawImage(
+            img,
+            x - radius,
+            y - radius,
+            radius * 2,
+            radius * 2
+        );
+    } else {
+        const gradient = ctx.createLinearGradient(
+            x - radius, y - radius,
+            x + radius, y + radius
+        );
+
+        gradient.addColorStop(0, "#29245c");
+        gradient.addColorStop(1, "#080817");
+
+        ctx.fillStyle = gradient;
+        ctx.fillRect(
+            x - radius,
+            y - radius,
+            radius * 2,
+            radius * 2
+        );
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 55px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("N", x, y + 18);
+    }
+
+    ctx.restore();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.arc(x, y, radius + 14, 0, Math.PI * 2);
+    ctx.stroke();
+}
+
+function drawGlassPanel(ctx, x, y, w, h) {
+    ctx.save();
+
+    ctx.shadowColor = "rgba(255,255,255,0.15)";
+    ctx.shadowBlur = 20;
+
+    roundedRect(
+        ctx,
+        x, y, w, h, 25,
+        "rgba(220,220,240,0.16)",
+        "rgba(255,255,255,0.45)"
+    );
+
+    ctx.restore();
+}
+
+function drawInfoBox(ctx, x, y, w, title, value) {
+    drawGlassPanel(ctx, x, y, w, 85);
+
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "#d9d5e8";
+    ctx.font = "bold 15px sans-serif";
+    ctx.fillText(title, x + 22, y + 27);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 19px sans-serif";
+
+    ctx.fillText(
+        fitText(ctx, value, w - 40),
+        x + 22,
+        y + 60
+    );
+}
+
+// ==============================
 // CREATE WELCOME CARD
-async function createWelcomeCard(user, group, number, api) {
+// ==============================
+
+async function createWelcomeCard(data) {
     if (!Canvas) return null;
 
-    const W = 1200;
-    const H = 650;
+    const W = 1500;
+    const H = 850;
 
     const canvas = Canvas.createCanvas(W, H);
     const ctx = canvas.getContext("2d");
 
-    // Background
+    const {
+        user,
+        group,
+        members,
+        uid,
+        addedBy,
+        addedByName,
+        botName,
+        groupAvatar,
+        userAvatar,
+        addedAvatar,
+        botAvatar,
+        joined
+    } = data;
+
+    // BACKGROUND
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, "#080509");
-    bg.addColorStop(0.5, "#200509");
-    bg.addColorStop(1, "#050307");
+
+    bg.addColorStop(0, "#15121e");
+    bg.addColorStop(0.5, "#39313e");
+    bg.addColorStop(1, "#11101a");
 
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Red Moon
-    ctx.save();
-    ctx.shadowColor = "#ff002b";
-    ctx.shadowBlur = 50;
-    ctx.fillStyle = "#a80020";
-    ctx.beginPath();
-    ctx.arc(320, 90, 115, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Moon Glow
-    const moonGlow = ctx.createRadialGradient(
-        320, 90, 20, 320, 90, 230
+    // Background glow
+    const glow = ctx.createRadialGradient(
+        750, 400, 30, 750, 400, 650
     );
 
-    moonGlow.addColorStop(0, "rgba(255,0,40,0.25)");
-    moonGlow.addColorStop(1, "rgba(255,0,40,0)");
+    glow.addColorStop(0, "rgba(210,190,255,0.22)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
 
-    ctx.fillStyle = moonGlow;
-    ctx.fillRect(0, 0, 650, 400);
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
 
-    // Sakura Petals
-    for (let i = 0; i < 90; i++) {
+    // Particles
+    for (let i = 0; i < 180; i++) {
         const x = Math.random() * W;
         const y = Math.random() * H;
 
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.random() * Math.PI);
-
-        ctx.fillStyle = `rgba(255,${Math.floor(
-            30 + Math.random() * 100
-        )},${Math.floor(80 + Math.random() * 100)},0.8)`;
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.65})`;
 
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5, 10, 0, 0, Math.PI * 2);
+        ctx.arc(
+            x, y,
+            Math.random() * 2 + 0.5,
+            0,
+            Math.PI * 2
+        );
         ctx.fill();
-        ctx.restore();
     }
 
-    // Main Panel
-    ctx.save();
-    ctx.shadowColor = "#ff0033";
-    ctx.shadowBlur = 30;
-
-    ctx.fillStyle = "rgba(5,3,8,0.94)";
-    ctx.beginPath();
-    ctx.roundRect(45, 65, 1110, 500, 35);
-    ctx.fill();
-
-    ctx.strokeStyle = "#ff1744";
-    ctx.lineWidth = 5;
-    ctx.stroke();
-
-    ctx.restore();
-
-    // Inner Border
-    ctx.strokeStyle = "rgba(255,30,70,0.5)";
+    // Main border
+    ctx.strokeStyle = "rgba(255,255,255,0.65)";
     ctx.lineWidth = 2;
 
-    ctx.beginPath();
-    ctx.roundRect(60, 80, 1080, 470, 25);
-    ctx.stroke();
-
-    // Corner Decorations
-    ctx.save();
-    ctx.shadowColor = "#ff0033";
-    ctx.shadowBlur = 20;
-    ctx.strokeStyle = "#ff1744";
-    ctx.lineWidth = 7;
-
-    const corners = [
-        [70, 120, 1, 1],
-        [1130, 120, -1, 1],
-        [70, 510, 1, -1],
-        [1130, 510, -1, -1]
-    ];
-
-    for (const [x, y, dx, dy] of corners) {
-        ctx.beginPath();
-        ctx.moveTo(x + dx * 70, y);
-        ctx.lineTo(x, y);
-        ctx.lineTo(x, y + dy * 55);
-        ctx.stroke();
-    }
-
-    ctx.restore();
-
-    // GET AVATAR
-    const avatar = await getAvatar(user.id, api);
-
-    // Avatar Outer Glow
-    ctx.save();
-    ctx.shadowColor = "#ff002b";
-    ctx.shadowBlur = 35;
-    ctx.strokeStyle = "#ff1744";
-    ctx.lineWidth = 9;
-
-    ctx.beginPath();
-    ctx.arc(285, 310, 190, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // Clock Ring
-    ctx.strokeStyle = "#ffb347";
-    ctx.lineWidth = 4;
-
-    ctx.beginPath();
-    ctx.arc(285, 310, 174, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Clock Ticks
-    for (let i = 0; i < 60; i++) {
-        const angle = (i * Math.PI) / 30;
-        const outer = 169;
-        const inner = i % 5 === 0 ? 154 : 161;
-
-        ctx.strokeStyle =
-            i % 5 === 0 ? "#ffcf70" : "#ff7777";
-
-        ctx.lineWidth = i % 5 === 0 ? 3 : 1;
-
-        ctx.beginPath();
-
-        ctx.moveTo(
-            285 + Math.cos(angle) * outer,
-            310 + Math.sin(angle) * outer
-        );
-
-        ctx.lineTo(
-            285 + Math.cos(angle) * inner,
-            310 + Math.sin(angle) * inner
-        );
-
-        ctx.stroke();
-    }
-
-    // Avatar Image
-    ctx.save();
-
-    ctx.beginPath();
-    ctx.arc(285, 310, 145, 0, Math.PI * 2);
-    ctx.clip();
-
-    if (avatar) {
-        ctx.drawImage(avatar, 140, 165, 290, 290);
-    } else {
-        ctx.fillStyle = "#350817";
-        ctx.fillRect(140, 165, 290, 290);
-    }
-
-    ctx.restore();
-
-    // Roman Clock Numbers
-    const roman = [
-        "XII", "I", "II", "III", "IV", "V",
-        "VI", "VII", "VIII", "IX", "X", "XI"
-    ];
-
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffd080";
-    ctx.font = "bold 19px serif";
-
-    roman.forEach((num, i) => {
-        const angle = (i * Math.PI) / 6 - Math.PI / 2;
-
-        ctx.fillText(
-            num,
-            285 + Math.cos(angle) * 153,
-            310 + Math.sin(angle) * 153 + 7
-        );
-    });
-
-    // RIGHT SIDE TEXT
-    ctx.textAlign = "left";
-
-    // Top Label
-    ctx.save();
-    ctx.shadowColor = "#ff0033";
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = "#ff496b";
-    ctx.font = "bold 27px sans-serif";
-
-    ctx.fillText(
-        "✦ NEW MEMBER DETECTED ✦",
-        560,
-        160
+    roundedRect(
+        ctx, 15, 15, W - 30, H - 30, 28,
+        null,
+        "rgba(255,255,255,0.65)"
     );
 
-    ctx.restore();
+    // Side panels
+    drawGlassPanel(ctx, 75, 70, 300, 710);
+    drawGlassPanel(ctx, 1125, 70, 300, 710);
 
-    // Welcome Heading
-    ctx.save();
-    ctx.shadowColor = "#ff002b";
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 76px sans-serif";
+    // Decorative glass strips
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
 
-    ctx.fillText("WELCOME", 555, 255);
-    ctx.restore();
-
-    // User Name
-    ctx.fillStyle = "#ff3158";
-    ctx.font = "bold 48px sans-serif";
-
-    let name = user.name || "New Member";
-
-    while (ctx.measureText(name).width > 560) {
-        name = name.slice(0, -1);
-    }
-
-    ctx.fillText(name, 560, 325);
-
-    // Group Name
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 27px sans-serif";
-
-    ctx.fillText("WELCOME TO", 560, 385);
-
-    ctx.fillStyle = "#ff526e";
-    ctx.font = "bold 36px sans-serif";
-
-    let groupName = group || "Our Community";
-
-    while (ctx.measureText(groupName).width > 560) {
-        groupName = groupName.slice(0, -1);
-    }
-
-    ctx.fillText(groupName, 560, 435);
-
-    // Member Badge
-    ctx.save();
-    ctx.shadowColor = "#ff0033";
-    ctx.shadowBlur = 15;
-
-    ctx.fillStyle = "rgba(255,0,40,0.12)";
     ctx.beginPath();
-    ctx.roundRect(560, 460, 300, 55, 25);
+    ctx.moveTo(75, 100);
+    ctx.lineTo(160, 70);
+    ctx.lineTo(375, 70);
+    ctx.lineTo(375, 780);
+    ctx.lineTo(75, 780);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = "#ff3158";
-    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(1125, 70);
+    ctx.lineTo(1425, 70);
+    ctx.lineTo(1425, 780);
+    ctx.lineTo(1280, 780);
+    ctx.closePath();
+    ctx.fill();
+
+    // ==============================
+    // LEFT PANEL - GROUP
+    // ==============================
+
+    drawCircleImage(
+        ctx,
+        groupAvatar,
+        225,
+        225,
+        92
+    );
+
+    ctx.textAlign = "center";
+
+    ctx.fillStyle = "#dcd7ec";
+    ctx.font = "bold 19px sans-serif";
+    centerText(ctx, "GROUP", 225, 365, 250);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 23px sans-serif";
+
+    const groupText = group || "Our Community";
+    centerText(ctx, groupText, 225, 420, 245);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.beginPath();
+    ctx.moveTo(125, 470);
+    ctx.lineTo(325, 470);
     ctx.stroke();
 
+    ctx.fillStyle = "#dcd7ec";
+    ctx.font = "bold 19px sans-serif";
+    centerText(ctx, "TOTAL MEMBERS", 225, 525, 250);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 95px sans-serif";
+    centerText(ctx, members, 225, 640, 250);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
+    ctx.beginPath();
+    ctx.moveTo(150, 710);
+    ctx.lineTo(300, 710);
+    ctx.stroke();
+
+    // ==============================
+    // CENTER - NEW MEMBER
+    // ==============================
+
+    drawCircleImage(
+        ctx,
+        userAvatar,
+        750,
+        190,
+        105
+    );
+
+    ctx.textAlign = "center";
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 19px sans-serif";
+    ctx.fillText("N E W    M E M B E R", 750, 320);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 43px sans-serif";
+
+    centerText(ctx, user, 750, 370, 680);
+
+    ctx.fillStyle = "#e3e0ec";
+    ctx.font = "bold 22px sans-serif";
+
+    centerText(ctx, uid, 750, 410, 680);
+
+    // WELCOME
+    ctx.save();
+
+    ctx.shadowColor = "rgba(255,255,255,0.45)";
+    ctx.shadowBlur = 20;
+
+    const welcomeGradient = ctx.createLinearGradient(
+        450, 430, 1050, 530
+    );
+
+    welcomeGradient.addColorStop(0, "#a7a5b9");
+    welcomeGradient.addColorStop(0.5, "#ffffff");
+    welcomeGradient.addColorStop(1, "#a5a2b7");
+
+    ctx.fillStyle = welcomeGradient;
+    ctx.font = "bold 105px sans-serif";
+
+    centerText(ctx, "WELCOME", 750, 525, 700);
+
     ctx.restore();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px sans-serif";
+
+    centerText(
+        ctx,
+        "W E L C O M E   T O   O U R   G R O U P",
+        750,
+        575,
+        680
+    );
+
+    // Information boxes
+    drawInfoBox(
+        ctx, 410, 605, 210,
+        "ADDED BY",
+        addedByName
+    );
+
+    drawInfoBox(
+        ctx, 630, 605, 240,
+        "JOINED ON",
+        joined
+    );
+
+    drawInfoBox(
+        ctx, 880, 605, 210,
+        "USER ID",
+        uid
+    );
+
+    // Bottom message
+    drawGlassPanel(ctx, 440, 730, 620, 55);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 19px sans-serif";
+
+    centerText(
+        ctx,
+        "WE'RE HAPPY TO HAVE YOU HERE",
+        750,
+        765,
+        580
+    );
+
+    // ==============================
+    // RIGHT PANEL - ADDED BY
+    // ==============================
+
+    drawCircleImage(
+        ctx,
+        addedAvatar,
+        1275,
+        220,
+        92
+    );
+
+    ctx.fillStyle = "#ded9ec";
+    ctx.font = "bold 19px sans-serif";
+
+    centerText(ctx, "A D D E D   B Y", 1275, 365, 250);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 24px sans-serif";
+
+    centerText(
+        ctx,
+        addedByName,
+        1275,
+        410,
+        255
+    );
+
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
+    ctx.beginPath();
+    ctx.moveTo(1170, 450);
+    ctx.lineTo(1380, 450);
+    ctx.stroke();
+
+    // Bot Logo
+    drawCircleImage(
+        ctx,
+        botAvatar,
+        1275,
+        575,
+        65
+    );
+
+    ctx.fillStyle = "#ded9ec";
+    ctx.font = "bold 18px sans-serif";
+
+    centerText(ctx, "P O W E R E D   B Y", 1275, 690, 250);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 26px sans-serif";
 
-    ctx.fillText(`★ MEMBER #${number}`, 590, 496);
-
-    // Bottom Divider
-    ctx.strokeStyle = "#ff1744";
-    ctx.lineWidth = 3;
-
-    ctx.beginPath();
-    ctx.moveTo(80, 585);
-    ctx.lineTo(1120, 585);
-    ctx.stroke();
-
-    // Footer
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 27px sans-serif";
-
-    ctx.fillText("Made By", 515, 625);
-
-    ctx.fillStyle = "#ff1744";
-    ctx.font = "italic bold 30px sans-serif";
-
-    ctx.fillText("Nadu", 635, 625);
+    centerText(
+        ctx,
+        botName,
+        1275,
+        730,
+        255
+    );
 
     return canvas.toBuffer("image/png");
 }
 
+// ==============================
 // MODULE EXPORTS
+// ==============================
+
 module.exports = {
     config: {
         name: "welcome",
-        version: "3.0",
+        version: "4.0",
         author: "NADU X BOT",
         category: "events"
     },
 
-    onStart: async ({ event, api, message, threadsData }) => {
+    onStart: async ({ event, api, message }) => {
 
-        if (event.logMessageType !== "log:subscribe") return;
+        if (event.logMessageType !== "log:subscribe") {
+            return;
+        }
 
         const added =
             event.logMessageData.addedParticipants || [];
 
         const botID = String(api.getCurrentUserID());
 
-        // BOT ADDED
-        const botAdded = added.some(user => {
-            const uid = String(user.userFbId || user.id);
-            return uid === botID;
-        });
+        // Check bot added
+        const botAdded = added.some(user =>
+            String(user.userFbId || user.id) === botID
+        );
 
         if (botAdded) {
             await message.send(
@@ -364,17 +529,17 @@ module.exports = {
             );
         }
 
-        const newUsers = added.filter(user => {
-            const uid = String(user.userFbId || user.id);
-            return uid !== botID;
-        });
+        const newUsers = added.filter(user =>
+            String(user.userFbId || user.id) !== botID
+        );
 
         if (!newUsers.length) return;
 
-        const threadID = event.threadID;
-
         try {
-            const info = await api.getThreadInfo(threadID);
+            await fs.ensureDir(CACHE);
+
+            // Group information
+            const info = await api.getThreadInfo(event.threadID);
 
             const group =
                 info.threadName || "Our Community";
@@ -382,6 +547,53 @@ module.exports = {
             const members =
                 info.participantIDs?.length || 0;
 
+            // Auto-detect group logo
+            const groupImageURL =
+                info.imageSrc ||
+                info.thumbSrc ||
+                info.threadPic ||
+                info.photoUrl ||
+                null;
+
+            const groupAvatar = await loadImage(groupImageURL);
+
+            // Auto-detect bot logo
+            const botData = await getUserAvatar(botID, api);
+
+            const botAvatar = botData.avatar;
+            const botName = "NADU X BOT";
+
+            // Auto-detect inviter
+            const addedBy = String(
+                event.author ||
+                event.senderID ||
+                botID
+            );
+
+            const inviterData = await getUserAvatar(
+                addedBy,
+                api
+            );
+
+            const addedByName =
+                inviterData.name || "Group Admin";
+
+            const addedAvatar = inviterData.avatar;
+
+            // Date
+            const joined = new Date().toLocaleString(
+                "en-GB",
+                {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false
+                }
+            );
+
+            // Process new members
             for (const user of newUsers) {
 
                 const uid = String(
@@ -393,28 +605,40 @@ module.exports = {
                     user.name ||
                     "New Member";
 
-                // CREATE CARD
-                const card = await createWelcomeCard(
-                    { id: uid, name },
-                    group,
-                    members,
+                const userData = await getUserAvatar(
+                    uid,
                     api
                 );
 
-                // ENGLISH WELCOME MESSAGE
+                // Create image
+                const card = await createWelcomeCard({
+                    user: name,
+                    group,
+                    members,
+                    uid,
+                    addedBy,
+                    addedByName,
+                    botName,
+                    groupAvatar,
+                    userAvatar: userData.avatar,
+                    addedAvatar,
+                    botAvatar,
+                    joined
+                });
+
+                // English message above image
                 const body =
                     `╭━━━『 ❤️ WELCOME ❤️ 』━━━╮\n\n` +
-                    `   🌸 A New Member Has Joined Us!\n\n` +
-                    `   👤 Name: ${name}\n` +
-                    `   🏡 Group: ${group}\n` +
-                    `   👥 Member: #${members}\n\n` +
-                    `   💖 Make New Friends & Have Fun!\n` +
-                    `   ✨ Enjoy Your Stay!\n\n` +
+                    `🌸 A New Member Has Joined Us!\n\n` +
+                    `👤 Name: ${name}\n` +
+                    `🏡 Group: ${group}\n` +
+                    `👥 Member: #${members}\n` +
+                    `👑 Added By: ${addedByName}\n\n` +
+                    `💖 Make New Friends & Have Fun!\n` +
+                    `✨ Enjoy Your Stay!\n\n` +
                     `╰━━━━━━ NADU X BOT ━━━━━━╯`;
 
                 if (card) {
-                    await fs.ensureDir(CACHE);
-
                     const file = path.join(
                         CACHE,
                         `welcome_${uid}_${Date.now()}.png`
